@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Netzhirsch\ContaoAiTagBundle\Command;
 
 use Netzhirsch\ContaoAiTagBundle\Image\TagRenderer;
+use Netzhirsch\ContaoAiTagBundle\License\BurnStatus;
 use Netzhirsch\ContaoAiTagBundle\License\LicenseGate;
 use Netzhirsch\ContaoAiTagBundle\License\LicenseStore;
 use Netzhirsch\ContaoAiTagBundle\License\RenewalClient;
@@ -80,6 +81,8 @@ final class AiTagLicenseCommand extends Command
             ['Karenz' => $state['in_grace'] ? 'ja' : 'nein'],
             ['Schrift' => $this->renderer->canDraw() ? $this->renderer->fontPath() : 'KEINE gefunden - font_path setzen, sonst wird nichts eingebrannt'],
             ['Datei' => $this->store->filePath()],
+            // Bei mehreren App-Servern gilt der Zustand nur fuer diesen einen.
+            ['Server' => '' !== BurnStatus::serverName() ? BurnStatus::serverName() : '-'],
         );
 
         $update = UpdateNotice::fromStore($this->store);

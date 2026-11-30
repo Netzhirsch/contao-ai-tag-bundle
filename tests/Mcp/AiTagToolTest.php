@@ -15,6 +15,10 @@ use Netzhirsch\ContaoAiTagBundle\Image\CornerSelector;
 use Netzhirsch\ContaoAiTagBundle\Image\FontLocator;
 use Netzhirsch\ContaoAiTagBundle\Image\TagRenderer;
 use Netzhirsch\ContaoAiTagBundle\Image\TagStyle;
+use Netzhirsch\ContaoAiTagBundle\License\BurnStatus;
+use Netzhirsch\ContaoAiTagBundle\License\LicenseGate;
+use Netzhirsch\ContaoAiTagBundle\License\LicenseStore;
+use Netzhirsch\ContaoAiTagBundle\License\LicenseToken;
 use Netzhirsch\ContaoAiTagBundle\Mcp\AiTagTool;
 use Netzhirsch\ContaoMcpBundle\Server\ExtensionToolRegistrar;
 use PhpMcp\Server\Registry;
@@ -24,6 +28,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -34,6 +39,15 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 #[Group('mcp')]
 class AiTagToolTest extends TestCase
 {
+    private string|null $licenceDir = null;
+
+    protected function tearDown(): void
+    {
+        if (null !== $this->licenceDir) {
+            (new Filesystem())->remove($this->licenceDir);
+        }
+    }
+
     #[DataProvider('invalidPathProvider')]
     public function testRejectsUnsafePaths(string $path, string $expectedError): void
     {
@@ -111,13 +125,47 @@ class AiTagToolTest extends TestCase
     }
 
     /**
-     * Die eigenen Klassen sind final - statt sie aufzuweichen, werden sie echt gebaut
-     * und nur ihre Mitarbeiter attrappiert. Keiner von ihnen wird auf den hier
-     * geprueften Pfaden beruehrt.
+     * Markiert ist eine Datei fuer alle Server, eingebrannt wird je Server. Ohne den
+     * burn-Block sah eine markierte Datei auf einem unlizenzierten zweiten App-Server
+     * per MCP genauso aus wie auf dem lizenzierten.
      */
-    private function tool(): AiTagTool
+    public function testGetReportsWhetherThisServerBurnsLabelsIn(): void
     {
         $connection = $this->createStub(Connection::class);
+        $connection
+            ->method('fetchAssociative')
+            ->willReturnOnConsecutiveCalls(
+                [
+                    'path' => 'files/demo.jpg',
+                    'type' => 'file',
+                    'netzhirschAiGenerated' => '1',
+                    'netzhirschAiKind' => 'generated',
+                    'netzhirschAiTagPosition' => 'auto',
+                    'netzhirschAiTagText' => '',
+                ],
+                false,
+            )
+        ;
+
+        $keypair = sodium_crypto_sign_keypair();
+        $result = $this->tool($connection, base64_encode(sodium_crypto_sign_publickey($keypair)))->get('files/demo.jpg');
+
+        $this->assertTrue($result['effective'] ?? null);
+        $this->assertIsArray($result['burn'] ?? null);
+        $this->assertFalse($result['burn']['active']);
+        $this->assertSame('license', $result['burn']['reason']);
+        $this->assertSame('no_token', $result['burn']['license_reason']);
+        $this->assertArrayHasKey('server', $result['burn']);
+    }
+
+    /**
+     * Die eigenen Klassen sind final - statt sie aufzuweichen, werden sie echt gebaut
+     * und nur ihre Mitarbeiter attrappiert. Keiner von ihnen wird auf den hier
+     * geprueften Pfaden beruehrt, ausser wo ein Test eine Verbindung mitgibt.
+     */
+    private function tool(Connection|null $connection = null, string $publicKey = ''): AiTagTool
+    {
+        $connection ??= $this->createStub(Connection::class);
         $translator = $this->createStub(TranslatorInterface::class);
 
         $style = new TagStyle();
@@ -147,12 +195,20 @@ class AiTagToolTest extends TestCase
             $translator,
         );
 
+        // Das Gate schreibt die High-Water-Mark: deshalb ein echtes, wegraeumbares
+        // Verzeichnis.
+        $this->licenceDir ??= sys_get_temp_dir().'/ai-tag-mcp-'.bin2hex(random_bytes(6));
+        $requestStack = new RequestStack();
+        $requestStack->push(Request::create('https://kunde.de/'));
+        $gate = new LicenseGate(new LicenseToken($publicKey), new LicenseStore($this->licenceDir), $requestStack);
+
         return new AiTagTool(
             $connection,
             $this->createStub(ContaoFramework::class),
             $resolver,
             $renderer,
             $auditLogger,
+            new BurnStatus($gate, $renderer),
             '/var/www/project',
             'files',
         );

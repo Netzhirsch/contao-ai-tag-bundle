@@ -146,6 +146,7 @@ netzhirsch_contao_ai_tag:
 | `intermediate_quality` | `95` | Qualität der ersten Kodierung (die Nachbearbeitung kodiert ein zweites Mal). |
 | `log_retention_days` | `1095` | Aufbewahrungsfrist des Protokolls in Tagen (3 Jahre). `0` bewahrt unbegrenzt auf. |
 | `license_backend_url` | `''` | Adresse oder Hostname des Backends, auf den die Lizenz ausgestellt ist. Nur für Cron und CLI nötig, siehe *Lizenz*. |
+| `license_storage_dir` | `''` | Verzeichnis der Lizenzdatei, absolut oder relativ zum Projektverzeichnis (Standard `var/netzhirsch-ai-tag`). Bei mehreren App-Servern auf gemeinsamen Speicher legen, siehe *Mehrere App-Server*. |
 | `license_server_url` | `''` | Abweichender Lizenzserver. Nur für die Entwicklung. |
 
 Jede Einstellung, die das Aussehen verändert, fließt über einen Fingerabdruck in den
@@ -308,7 +309,7 @@ besteht keine harte Abhängigkeit.
 
 | Werkzeug | Zweck |
 |---|---|
-| `netzhirsch_ai_tag_get` | Liest den Kennzeichnungsstand einer Datei oder eines Ordners, inklusive Art (`kind`, `effective_kind`), Vererbung (`inherited_from`), wirksamem Text und ob das Format überhaupt einbrennbar ist. Nur lesend. |
+| `netzhirsch_ai_tag_get` | Liest den Kennzeichnungsstand einer Datei oder eines Ordners, inklusive Art (`kind`, `effective_kind`), Vererbung (`inherited_from`), wirksamem Text und ob das Format überhaupt einbrennbar ist. `burn` sagt, ob der antwortende Server gerade überhaupt einbrennt (`reason`: `ok`, `license` oder `no_font`, dazu der Lizenzgrund und der Servername). Nur lesend. |
 | `netzhirsch_ai_tag_list` | Listet die als KI markierten Dateien und Ordner mit ihrer Art, optional auf einen Ordner begrenzt. Nur lesend. |
 | `netzhirsch_ai_tag_set` | Setzt oder entfernt die Kennzeichnung, optional mit Art (`kind`: `generated` oder `modified`), Position und Wortlaut. Ohne `kind` bleibt die bisherige Art, bei einer neuen Markierung gilt `generated`. |
 
@@ -365,6 +366,15 @@ der Systemuhr steht eine High-Water-Mark.
   `instance_secret`. Beim Umzug auf einen anderen Server die Datei mitnehmen und
   *Lizenz aktualisieren* klicken, sonst antwortet der Server `instance_mismatch`. Die
   Datei gehört ins Backup, nicht ins Repository.
+- **Mehrere App-Server.** Hinter einem Load Balancer hat jeder Server sein eigenes
+  `var/`. Die Markierung steht in der Datenbank und gilt für alle, eingebrannt wird aber
+  nur dort, wo die Lizenzdatei liegt – das Tag fehlt dann je nachdem, welcher Server die
+  Seite rendert. `license_storage_dir` auf ein gemeinsames Verzeichnis setzen (etwa
+  neben `files/`), dann teilen sich alle Server Token, Besitznachweis und die Drosselung
+  der Erneuerung. Bestehende Lizenz: die Datei vom aktivierten Server dorthin
+  verschieben, **nicht** auf dem zweiten Server neu aktivieren. Prüfen lässt es sich je
+  Server mit `netzhirsch:ai-tag:license status` (Zeile *Server*) oder per MCP über
+  `burn` in `netzhirsch_ai_tag_get`.
 - **Cron.** Die Erneuerung läuft als `hourly`-Cron-Job, echte Serveraufrufe sind auf
   einen alle sechs Stunden gedrosselt. Auf Seiten mit wenig Verkehr braucht es dafür
   einen echten Systemcron (`vendor/bin/contao-console contao:cron`).

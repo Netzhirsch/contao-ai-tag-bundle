@@ -134,6 +134,7 @@ services:
         public: true
         arguments:
             $projectDir: '%kernel.project_dir%'
+            $storageDir: '%netzhirsch_contao_ai_tag.license_storage_dir%'
 
     Netzhirsch\ContaoAiTagBundle\License\LicenseGate:
         public: true

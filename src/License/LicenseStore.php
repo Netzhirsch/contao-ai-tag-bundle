@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Netzhirsch\ContaoAiTagBundle\License;
 
+use Symfony\Component\Filesystem\Path;
+
 /**
- * Haelt Token und Betriebsdaten der Lizenz in `var/netzhirsch-ai-tag/license.json`.
+ * Haelt Token und Betriebsdaten der Lizenz in `license.json`, standardmaessig
+ * unter `var/netzhirsch-ai-tag/`.
  *
  *   token string das aktuelle signierte Token ('' = keines)
  *   instance_secret string beweist dem Server, dass DIESE Installation die Lizenz
@@ -21,6 +24,12 @@ namespace Netzhirsch\ContaoAiTagBundle\License;
  * Die Datei liegt unter var/ und ist damit kein Konfigurationsgegenstand: sie
  * rotiert, wird von Cron und Backend geschrieben und nicht von Hand gepflegt.
  * Weder Token noch instance_secret gehen jemals ins Protokoll oder ins Backend.
+ *
+ * Mehrere App-Server hinter einem Load Balancer haben jeder ihr eigenes var/.
+ * Dort kennzeichnete nur der Server, auf dem die Lizenz aktiviert worden war; auf
+ * allen anderen blieben die Bilder je nach Zufall der Verteilung
+ * ungekennzeichnet. Deshalb laesst sich das Verzeichnis ueber license_storage_dir
+ * auf gemeinsamen Speicher legen.
  */
 final class LicenseStore
 {
@@ -29,8 +38,14 @@ final class LicenseStore
      */
     private const HWM_WRITE_GRANULARITY = 3600;
 
-    public function __construct(private readonly string $projectDir)
-    {
+    public function __construct(
+        private readonly string $projectDir,
+        /**
+         * Verzeichnis der Lizenzdatei, absolut oder relativ zum Projektverzeichnis
+         * ('' = var/netzhirsch-ai-tag).
+         */
+        private readonly string $storageDir = '',
+    ) {
     }
 
     public function getToken(): string
@@ -194,9 +209,9 @@ final class LicenseStore
             return [];
         }
 
-        $raw = @file_get_contents($path);
+        $raw = $this->readLocked($path);
 
-        if (false === $raw) {
+        if (null === $raw) {
             return [];
         }
 
@@ -207,7 +222,46 @@ final class LicenseStore
 
     public function filePath(): string
     {
-        return $this->projectDir.\DIRECTORY_SEPARATOR.'var'.\DIRECTORY_SEPARATOR.'netzhirsch-ai-tag'.\DIRECTORY_SEPARATOR.'license.json';
+        return $this->directory().\DIRECTORY_SEPARATOR.'license.json';
+    }
+
+    private function directory(): string
+    {
+        $configured = trim($this->storageDir);
+
+        if ('' === $configured) {
+            return $this->projectDir.\DIRECTORY_SEPARATOR.'var'.\DIRECTORY_SEPARATOR.'netzhirsch-ai-tag';
+        }
+
+        return Path::makeAbsolute($configured, $this->projectDir);
+    }
+
+    /**
+     * Liest mit geteilter Sperre. Geschrieben wird mit LOCK_EX, und file_put_contents
+     * kuerzt die Datei erst, nachdem es die Sperre hat. Ohne Sperre beim Lesen
+     * koennte ein Bildaufruf genau dazwischen eine leere Datei sehen, "no_token"
+     * schliessen und das Bild ungekennzeichnet erzeugen - auf gemeinsamem Speicher
+     * mit mehreren schreibenden Servern ist das Fenster groesser als auf einem.
+     */
+    private function readLocked(string $path): string|null
+    {
+        $handle = @fopen($path, 'r');
+
+        if (false === $handle) {
+            return null;
+        }
+
+        try {
+            // Ohne Sperre (etwa auf einem Dateisystem, das keine kennt) trotzdem lesen: ein
+            // seltener Teilstand ist besser als gar keine Lizenz.
+            @flock($handle, LOCK_SH);
+            $raw = stream_get_contents($handle);
+
+            return false === $raw ? null : $raw;
+        } finally {
+            @flock($handle, LOCK_UN);
+            fclose($handle);
+        }
     }
 
     /**

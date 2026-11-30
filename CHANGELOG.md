@@ -4,6 +4,27 @@ Alle nennenswerten Änderungen an diesem Bundle. Das Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Versionierung an
 [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.5.0] - 2026-11-30
+
+### Hinzugefügt
+
+- **Mehrere App-Server: `license_storage_dir`.** Die Lizenzdatei lag immer unter `var/` des
+  jeweiligen Servers. Hinter einem Load Balancer kennzeichnete deshalb nur der Server, auf dem
+  die Lizenz aktiviert worden war; auf den anderen blieben markierte Bilder ungekennzeichnet,
+  je nachdem, wer die Seite renderte. Das Verzeichnis lässt sich jetzt auf gemeinsamen Speicher
+  legen, absolut oder relativ zum Projektverzeichnis. Ohne Angabe bleibt alles wie bisher.
+- **MCP: Einbrenn-Zustand je Server.** `netzhirsch_ai_tag_get` liefert einen Block `burn`: ob
+  der antwortende Server gerade einbrennt, falls nicht warum (`license` mit dem Lizenzgrund wie
+  `no_token`, oder `no_font`), und den Servernamen. Bisher sah eine markierte Datei per MCP
+  gleich aus, ob eingebrannt wurde oder nicht. `netzhirsch_ai_tag_set` warnt beim Markieren mit
+  `not_burnt`, wenn dieser Server nicht einbrennt.
+- **Konsole:** `netzhirsch:ai-tag:license status` nennt den Server, für den der Zustand gilt.
+
+### Behoben
+
+- Die Lizenzdatei wird mit geteilter Sperre gelesen. Ein Bildaufruf konnte sonst genau während
+  einer Erneuerung eine leere Datei sehen und das Bild ungekennzeichnet erzeugen.
+
 ## [1.4.1] - 2026-11-30
 
 ### Behoben

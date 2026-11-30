@@ -7,6 +7,7 @@ namespace Netzhirsch\ContaoAiTagBundle\Tests\License;
 use Netzhirsch\ContaoAiTagBundle\License\LicenseStore;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Filesystem\Filesystem;
 
 class LicenseStoreTest extends TestCase
 {
@@ -20,17 +21,7 @@ class LicenseStoreTest extends TestCase
 
     protected function tearDown(): void
     {
-        $file = $this->projectDir.'/var/netzhirsch-ai-tag/license.json';
-
-        if (is_file($file)) {
-            unlink($file);
-        }
-
-        foreach (['/var/netzhirsch-ai-tag', '/var', ''] as $directory) {
-            if (is_dir($this->projectDir.$directory)) {
-                rmdir($this->projectDir.$directory);
-            }
-        }
+        (new Filesystem())->remove($this->projectDir);
     }
 
     public function testStartsEmpty(): void
@@ -158,6 +149,32 @@ class LicenseStoreTest extends TestCase
         $this->assertStringEndsWith(
             \DIRECTORY_SEPARATOR.'var'.\DIRECTORY_SEPARATOR.'netzhirsch-ai-tag'.\DIRECTORY_SEPARATOR.'license.json',
             $this->store()->filePath(),
+        );
+    }
+
+    /**
+     * Mehrere App-Server: mit license_storage_dir auf gemeinsamem Speicher sehen alle
+     * dieselbe Lizenz, unabhaengig von ihrem eigenen Projektverzeichnis.
+     */
+    public function testServersSharingTheStorageDirSeeTheSameLicence(): void
+    {
+        $shared = $this->projectDir.'/shared/licence';
+
+        (new LicenseStore($this->projectDir.'/node-1', $shared))->setToken('payload.signature');
+
+        $secondNode = new LicenseStore($this->projectDir.'/node-2', $shared);
+
+        $this->assertSame('payload.signature', $secondNode->getToken());
+        $this->assertSame('', $this->store()->getToken(), 'Ohne Konfiguration bleibt es bei var/ des eigenen Projekts.');
+    }
+
+    public function testARelativeStorageDirIsResolvedAgainstTheProject(): void
+    {
+        $store = new LicenseStore($this->projectDir, 'shared/licence');
+
+        $this->assertSame(
+            str_replace('\\', '/', $this->projectDir).'/shared/licence/license.json',
+            str_replace('\\', '/', $store->filePath()),
         );
     }
 

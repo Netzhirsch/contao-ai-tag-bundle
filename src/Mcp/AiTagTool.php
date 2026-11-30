@@ -11,6 +11,7 @@ use Netzhirsch\ContaoAiTagBundle\Audit\AuditActor;
 use Netzhirsch\ContaoAiTagBundle\Image\AiTagOptions;
 use Netzhirsch\ContaoAiTagBundle\Image\AiTagResolver;
 use Netzhirsch\ContaoAiTagBundle\Image\TagRenderer;
+use Netzhirsch\ContaoAiTagBundle\License\BurnStatus;
 use Netzhirsch\ContaoMcpBundle\Extension\AbstractMcpTool;
 use Netzhirsch\ContaoMcpBundle\Extension\McpToolPermissionProviderInterface;
 use PhpMcp\Server\Attributes\McpTool;
@@ -47,6 +48,7 @@ final class AiTagTool extends AbstractMcpTool implements McpToolPermissionProvid
         private readonly AiTagResolver $resolver,
         private readonly TagRenderer $renderer,
         private readonly AiTagAuditLogger $auditLogger,
+        private readonly BurnStatus $burnStatus,
         private readonly string $projectDir,
         private readonly string $uploadPath,
     ) {
@@ -69,7 +71,7 @@ final class AiTagTool extends AbstractMcpTool implements McpToolPermissionProvid
      */
     #[McpTool(
         name: 'netzhirsch_ai_tag_get',
-        description: 'Reads the AI labelling state of a file or folder from tl_files — no writes. Returns the own flag, the kind of AI involvement ("generated" or "modified"), the inherited flag including the folder it comes from, the effective label text, and whether the label can actually be burnt into this format.',
+        description: 'Reads the AI labelling state of a file or folder from tl_files — no writes. Returns the own flag, the kind of AI involvement ("generated" or "modified"), the inherited flag including the folder it comes from, the effective label text, and whether the label can actually be burnt into this format. `burn` tells whether the server answering this call burns labels in at all right now (active, reason "ok" | "license" | "no_font", the licence reason such as "no_token" or "wrong_domain", and the server name). The marking is shared, the burn state is per server: behind a load balancer, check it on every app server.',
     )]
     public function get(string $path): array
     {
@@ -104,6 +106,7 @@ final class AiTagTool extends AbstractMcpTool implements McpToolPermissionProvid
             'text' => $row['netzhirschAiTagText'],
             'effective_text' => '' !== $row['netzhirschAiTagText'] ? $row['netzhirschAiTagText'] : $this->resolver->defaultText(null, $effectiveKind),
             'taggable_format' => 'folder' === $row['type'] || $this->resolver->isTaggableFormat($dbafsPath),
+            'burn' => $this->burnStatus->describe(),
         ];
     }
 
@@ -289,10 +292,40 @@ final class AiTagTool extends AbstractMcpTool implements McpToolPermissionProvid
      */
     private function coverageWarnings(string $dbafsPath, string $type): array
     {
-        if ('folder' === $type) {
-            return [];
+        $notBurnt = $this->notBurntWarning();
+
+        return [
+            ...(null !== $notBurnt ? [$notBurnt] : []),
+            ...('folder' === $type ? [] : $this->labelWarnings($dbafsPath)),
+        ];
+    }
+
+    /**
+     * Wie im Backend beim Markieren: ein Tag, das nicht eingebrannt wird, darf nicht
+     * stillschweigend fehlen. Der Servername gehoert dazu, weil hinter einem Load
+     * Balancer jeder App-Server fuer sich entscheidet.
+     */
+    private function notBurntWarning(): string|null
+    {
+        $burn = $this->burnStatus->describe();
+
+        if ($burn['active']) {
+            return null;
         }
 
+        return \sprintf(
+            'not_burnt: server "%s" does not burn labels in right now (%s%s); the marking is saved, but images rendered there stay unlabelled.',
+            $burn['server'],
+            $burn['reason'],
+            BurnStatus::REASON_LICENSE === $burn['reason'] ? ': '.$burn['license_reason'] : '',
+        );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function labelWarnings(string $dbafsPath): array
+    {
         if (!$this->resolver->isTaggableFormat($dbafsPath)) {
             return ['format_not_taggable: the label cannot be burnt into this format (e.g. SVG); only the text alternative in the markup applies.'];
         }
