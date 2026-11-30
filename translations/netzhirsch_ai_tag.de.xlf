@@ -228,6 +228,10 @@
         <source>netzhirsch_ai_tag.license.notice.inactive</source>
         <target>Ohne aktive Lizenz wird die Kennzeichnung nicht in die Bilder eingebrannt. Markierte Bilder erscheinen unverändert; im Markup bleibt nur die Textalternative.</target>
       </trans-unit>
+      <trans-unit id="netzhirsch_ai_tag.license.notice.file_missing">
+        <source>netzhirsch_ai_tag.license.notice.file_missing</source>
+        <target>Auf diesem Server (%server%) fehlt die Lizenzdatei, obwohl %count% Dateien oder Ordner als KI markiert sind – hier wird nichts eingebrannt. War die Lizenz schon aktiviert, bitte nicht neu aktivieren: Holen Sie die Datei %file% vom anderen App-Server oder aus dem Backup zurück; wahrscheinlich hat ein Deployment das Verzeichnis geleert. Bei mehreren App-Servern gehört sie per license_storage_dir auf gemeinsamen Speicher.</target>
+      </trans-unit>
       <trans-unit id="netzhirsch_ai_tag.license.notice.grace">
         <source>netzhirsch_ai_tag.license.notice.grace</source>
         <target>Die Lizenz ist abgelaufen und läuft in der Karenzzeit weiter. Erneuern Sie sie, bevor die Kennzeichnung ausbleibt.</target>

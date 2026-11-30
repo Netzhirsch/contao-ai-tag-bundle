@@ -157,10 +157,25 @@ class LicenseTemplateTest extends TestCase
     }
 
     /**
+     * Eine verlorene Lizenzdatei steht als Fehler ueber allem anderen - vor allem vor
+     * der Schaltflaeche "Testphase starten", die dann der falsche Klick waere.
+     */
+    public function testWarnsAboutALostLicenceFile(): void
+    {
+        $license = ['armed' => true, 'active' => false, 'type' => '', 'reason' => 'no_token', 'domain' => 'kunde.de', 'expires_at' => 0, 'days_left' => 0, 'in_grace' => false];
+
+        $html = $this->render($license, '', null, 'Lizenzdatei fehlt auf app-2.');
+
+        $this->assertStringContainsString('<p class="tl_error">Lizenzdatei fehlt auf app-2.</p>', $html);
+        $this->assertLessThan(strpos($html, 'notice.inactive'), strpos($html, 'Lizenzdatei fehlt'));
+        $this->assertStringNotContainsString('Lizenzdatei fehlt', $this->render($license, ''));
+    }
+
+    /**
      * @param array<string, mixed>                                                     $license
      * @param array{text: string, url: string, linkLabel: string, security: bool}|null $update
      */
-    private function render(array $license, string $plan, array|null $update = null): string
+    private function render(array $license, string $plan, array|null $update = null, string $fileMissing = ''): string
     {
         $translator = $this->createStub(TranslatorInterface::class);
         $translator
@@ -180,6 +195,7 @@ class LicenseTemplateTest extends TestCase
             'license' => $license,
             'licensePlan' => $plan,
             'licenseFile' => '/var/www/var/netzhirsch-ai-tag/license.json',
+            'licenseFileMissing' => $fileMissing,
             'actionUrl' => '/contao?do=netzhirsch_ai_tag_license&rt=token',
             'referer' => '/contao',
             'backTitle' => 'Zurueck',

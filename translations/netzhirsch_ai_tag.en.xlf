@@ -228,6 +228,10 @@
         <source>netzhirsch_ai_tag.license.notice.inactive</source>
         <target>Without an active licence the label is not burnt into the images. Flagged images are delivered unchanged; only the text alternative remains in the markup.</target>
       </trans-unit>
+      <trans-unit id="netzhirsch_ai_tag.license.notice.file_missing">
+        <source>netzhirsch_ai_tag.license.notice.file_missing</source>
+        <target>The licence file is missing on this server (%server%), although %count% files or folders are flagged as AI – nothing is burnt in here. If the licence was activated before, do not activate it again: restore the file %file% from the other app server or from a backup; most likely a deployment emptied the directory. With several app servers, put it on shared storage via license_storage_dir.</target>
+      </trans-unit>
       <trans-unit id="netzhirsch_ai_tag.license.notice.grace">
         <source>netzhirsch_ai_tag.license.notice.grace</source>
         <target>The licence has expired and is running in the grace period. Renew it before the labelling stops.</target>

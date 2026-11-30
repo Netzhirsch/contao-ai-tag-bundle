@@ -366,6 +366,16 @@ der Systemuhr steht eine High-Water-Mark.
   `instance_secret`. Beim Umzug auf einen anderen Server die Datei mitnehmen und
   *Lizenz aktualisieren* klicken, sonst antwortet der Server `instance_mismatch`. Die
   Datei gehört ins Backup, nicht ins Repository.
+- **Deployments.** Die Datei ist Laufzeitzustand (das Token erneuert sich alle paar
+  Stunden), enthält aber mit dem `instance_secret` einen Wert, den der Lizenzserver nur
+  **einmal** ausgibt. Das Verzeichnis muss deshalb jedes Deployment überleben wie
+  `files/` – bei Deployer etwa `var/netzhirsch-ai-tag` in `shared_dirs` aufnehmen, in
+  Containern auf ein Volume legen. Fehlt die Datei, obwohl Dateien markiert sind,
+  warnen Lizenzseite und `netzhirsch:ai-tag:license status` ausdrücklich: dann die
+  Datei zurückholen, **nicht** neu aktivieren. Bewusst nicht in der Datenbank: Kopien von
+  Live nach Staging würden die Lizenz samt Besitznachweis mitnehmen, er stünde in jedem
+  Dump, und ein kurzer Datenbank-Hänger ließe beim Bilderzeugen die Kennzeichnung
+  ausfallen.
 - **Mehrere App-Server.** Hinter einem Load Balancer hat jeder Server sein eigenes
   `var/`. Die Markierung steht in der Datenbank und gilt für alle, eingebrannt wird aber
   nur dort, wo die Lizenzdatei liegt – das Tag fehlt dann je nachdem, welcher Server die

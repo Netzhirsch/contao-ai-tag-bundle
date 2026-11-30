@@ -141,6 +141,10 @@ services:
         arguments:
             $backendUrl: '%netzhirsch_contao_ai_tag.license_backend_url%'
 
+    # Oeffentlich wie die folgenden: das Backend-Modul holt ihn ueber den Container.
+    Netzhirsch\ContaoAiTagBundle\License\LicenseFileCheck:
+        public: true
+
     # Oeffentlich, weil das Backend-Modul von Contao ausserhalb des Containers
     # erzeugt wird und die Dienste ueber System::getContainer() holt.
     Netzhirsch\ContaoAiTagBundle\License\RenewalClient:

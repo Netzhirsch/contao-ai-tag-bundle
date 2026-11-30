@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen an diesem Bundle. Das Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Versionierung an
 [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.6.0] - 2026-11-30
+
+### Hinzugefügt
+
+- **Warnung bei verlorener Lizenzdatei.** Sind Dateien als KI markiert, aber auf diesem Server
+  liegt kein Besitznachweis, sagen Lizenzseite und `netzhirsch:ai-tag:license status` das
+  ausdrücklich, mit Servername und Pfad: Datei vom anderen App-Server oder aus dem Backup
+  zurückholen, nicht neu aktivieren. Typische Ursachen sind ein Deployment, das `var/` leert,
+  und ein zweiter App-Server.
+- README: Das Lizenzverzeichnis muss Deployments überleben (etwa als `shared_dirs` bei
+  Deployer), dazu die Begründung, warum die Lizenz nicht in der Datenbank liegt.
+
 ## [1.5.0] - 2026-11-30
 
 ### Hinzugefügt

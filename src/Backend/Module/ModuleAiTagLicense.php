@@ -15,6 +15,8 @@ use Contao\Message;
 use Contao\System;
 use Netzhirsch\ContaoAiTagBundle\Backend\LicenseLabels;
 use Netzhirsch\ContaoAiTagBundle\EventListener\BillingReturnListener;
+use Netzhirsch\ContaoAiTagBundle\License\BurnStatus;
+use Netzhirsch\ContaoAiTagBundle\License\LicenseFileCheck;
 use Netzhirsch\ContaoAiTagBundle\License\LicenseGate;
 use Netzhirsch\ContaoAiTagBundle\License\LicenseStore;
 use Netzhirsch\ContaoAiTagBundle\License\RenewalClient;
@@ -93,6 +95,11 @@ class ModuleAiTagLicense extends BackendModule
         // Ablaufangabe, die es nicht gibt.
         $this->Template->licensePlan = $container->get(LicenseStore::class)->getPlan();
         $this->Template->licenseFile = $container->get(LicenseStore::class)->filePath();
+        $this->Template->licenseFileMissing = $this->fileMissingNotice(
+            $container->get(LicenseFileCheck::class),
+            $container->get(LicenseStore::class),
+            $translator,
+        );
         // Nur Zeichenketten in die Vorlage: Contaos Template::__get() ruft jedes
         // aufrufbare Objekt beim Lesen sofort auf, eine uebergebene Closure wuerde die
         // Seite mit "Too few arguments" abbrechen. Siehe LicenseLabels.
@@ -103,6 +110,28 @@ class ModuleAiTagLicense extends BackendModule
         $this->Template->backTitle = $GLOBALS['TL_LANG']['MSC']['backBTTitle'] ?? '';
         $this->Template->backLabel = $GLOBALS['TL_LANG']['MSC']['backBT'] ?? 'Back';
         $this->Template->actionUrl = $this->selfUrl();
+    }
+
+    /**
+     * Steht ueber den Schaltflaechen-Hinweisen, weil "Testphase starten" bei einer
+     * verlorenen Lizenzdatei genau der falsche Klick ist ('' = kein Hinweis).
+     */
+    private function fileMissingNotice(LicenseFileCheck $check, LicenseStore $store, TranslatorInterface $translator): string
+    {
+        $marked = $check->markedWithoutLicence();
+
+        if (0 === $marked) {
+            return '';
+        }
+
+        return $this->message(
+            $translator,
+            'notice.file_missing', [
+                '%count%' => (string) $marked,
+                '%server%' => '' !== BurnStatus::serverName() ? BurnStatus::serverName() : '-',
+                '%file%' => $store->filePath(),
+        ],
+        );
     }
 
     /**

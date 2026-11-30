@@ -55,6 +55,13 @@
     </div>
 {% endif %}
 
+{% if licenseFileMissing %}
+    {# Verlorene Lizenzdatei (Deployment hat var/ geleert, oder ein anderer App-Server): zurueckholen statt neu aktivieren. #}
+    <div class="tl_message">
+        <p class="tl_error">{{ licenseFileMissing }}</p>
+    </div>
+{% endif %}
+
 {% if not armed %}
     <div class="tl_message">
         <p class="tl_info">{{ labels['notice.not_enforced'] }}</p>

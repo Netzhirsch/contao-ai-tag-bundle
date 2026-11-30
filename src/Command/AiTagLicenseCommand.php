@@ -6,6 +6,7 @@ namespace Netzhirsch\ContaoAiTagBundle\Command;
 
 use Netzhirsch\ContaoAiTagBundle\Image\TagRenderer;
 use Netzhirsch\ContaoAiTagBundle\License\BurnStatus;
+use Netzhirsch\ContaoAiTagBundle\License\LicenseFileCheck;
 use Netzhirsch\ContaoAiTagBundle\License\LicenseGate;
 use Netzhirsch\ContaoAiTagBundle\License\LicenseStore;
 use Netzhirsch\ContaoAiTagBundle\License\RenewalClient;
@@ -39,6 +40,7 @@ final class AiTagLicenseCommand extends Command
         private readonly LicenseStore $store,
         private readonly RenewalClient $renewalClient,
         private readonly TagRenderer $renderer,
+        private readonly LicenseFileCheck $fileCheck,
     ) {
         parent::__construct();
     }
@@ -84,6 +86,16 @@ final class AiTagLicenseCommand extends Command
             // Bei mehreren App-Servern gilt der Zustand nur fuer diesen einen.
             ['Server' => '' !== BurnStatus::serverName() ? BurnStatus::serverName() : '-'],
         );
+
+        $marked = $this->fileCheck->markedWithoutLicence();
+
+        if ($marked > 0) {
+            $io->warning(\sprintf(
+                'Auf diesem Server fehlt die Lizenzdatei, obwohl %d Dateien oder Ordner als KI markiert sind - hier wird nichts eingebrannt. War die Lizenz schon aktiviert, nicht neu aktivieren: %s vom anderen App-Server oder aus dem Backup zurueckholen; wahrscheinlich hat ein Deployment das Verzeichnis geleert. Bei mehreren App-Servern license_storage_dir auf gemeinsamen Speicher legen.',
+                $marked,
+                $this->store->filePath(),
+            ));
+        }
 
         $update = UpdateNotice::fromStore($this->store);
 
