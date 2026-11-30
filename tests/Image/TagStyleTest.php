@@ -14,11 +14,12 @@ class TagStyleTest extends TestCase
      * Die Render-Revision haengt im Fingerabdruck: ohne sie blieben nach einer Korrektur im
      * Renderer die falsch erzeugten Bilder unter dem Pfad der richtigen im Cache liegen.
      * Revision 2 ist die Korrektur der Schriftgroesse (Pixel statt Punkte).
+     *
+     * Die Konstante selbst wird nicht verglichen: PHPStan wertet den Vergleich mit
+     * einer Konstanten als immer wahr und bricht ab.
      */
     public function testTheRenderRevisionIsPartOfTheFingerprint(): void
     {
-        $this->assertGreaterThanOrEqual(2, TagStyle::RENDER_REVISION);
-
         // Dieselbe Konfiguration, aber ein anderer Fingerabdruck als vor der Revision:
         // der alte Wert war der Hash ueber die Einstellungen allein.
         $withoutRevision = substr(sha1(implode('|', [
