@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an diesem Bundle. Das Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Versionierung an
 [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.4.1] - 2026-11-30
+
+### Behoben
+
+- **Kreis-Kennzeichnung: „AI“ saß nicht genau mittig.** Je nach Bildbreite lag es bis zu knapp
+  einen Pixel neben der Kreismitte, bei kleinen Kreisen (um 25 px Durchmesser) sichtbar. Der Text
+  ließ sich nur auf ganze Pixel setzen, und seine Kanten wurden nur pixelgenau gemessen. Jetzt
+  richtet sich der Ring nach der Lage des gesetzten Textes, und die Kanten werden anteilig nach
+  ihrer Deckung bestimmt. Bereits erzeugte Kreis-Bilder werden automatisch neu erzeugt; Bilder
+  in den anderen Stilen bleiben unberührt.
+
 ## [1.4.0] - 2026-11-25
 
 ### Hinzugefügt

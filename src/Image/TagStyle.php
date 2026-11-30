@@ -42,6 +42,16 @@ final class TagStyle
     public const CIRCLE_STROKE_RATIO = 0.06;
 
     /**
+     * Wie RENDER_REVISION, aber nur fuer den Kreis: geht allein bei style: circle in
+     * den Fingerabdruck ein, damit eine Korrektur am Kreis nicht saemtliche Bilder
+     * der anderen Stile neu erzeugen laesst. Ebenso hochzaehlen, wenn sich eine der
+     * CIRCLE_*-Konstanten aendert.
+     *
+     * 2: "AI" sass bis zu knapp einen Pixel neben der Kreismitte (1.4.0).
+     */
+    public const CIRCLE_REVISION = 2;
+
+    /**
      * Fassung des Zeichnens selbst. Geht in den Fingerabdruck und damit in den
      * Cache-Schluessel ein und wird hochgezaehlt, wenn sich das Aussehen OHNE Aenderung der
      * Konfiguration aendert - etwa durch eine Korrektur im Renderer. Sonst blieben die
@@ -105,7 +115,7 @@ final class TagStyle
                     '|',
                     [
                         self::RENDER_REVISION,
-                        $this->style,
+                        $this->isCircle() ? $this->style.'@'.self::CIRCLE_REVISION : $this->style,
                         $this->textColor ?? 'auto',
                         $this->boxColor ?? 'auto',
                         $this->boxOpacity,

@@ -410,26 +410,35 @@ final class TagRenderer
      * wird auf die Mitte seiner tatsaechlichen Glyphen gesetzt, nicht auf die der
      * gemeldeten Textbox - die liegt je nach Treiber unterschiedlich zur Grundlinie,
      * und "AI" saesse sonst sichtbar zu hoch oder zu tief im Kreis.
+     *
+     * Der Text laesst sich nur auf ganze Pixel setzen, der Ring dagegen beliebig fein.
+     * Deshalb richtet sich der Ring nach der Lage des gesetzten Textes und nicht umgekehrt:
+     * sonst blieb bis zu ein halber Pixel Rundungsfehler, zusammen mit der pixelgenauen
+     * Messung knapp einer - bei 25 px Kreisdurchmesser sichtbar schief.
      */
     private function drawCircle(ImagineImageInterface $image, AbstractFont $font, string $text, int $textWidth, int $textHeight, int $x, int $y, int $diameter, int $fontSize, string $colorHex): void
     {
-        $centerX = $x + $diameter / 2;
-        $centerY = $y + $diameter / 2;
-
         [$inkX, $inkY] = $this->inkCenter($font, $text, $textWidth, $textHeight, $fontSize);
-        $image->draw()->text($text, $font, new Point((int) round($centerX - $inkX), (int) round($centerY - $inkY)));
 
+        $textX = (int) round($x + $diameter / 2 - $inkX);
+        $textY = (int) round($y + $diameter / 2 - $inkY);
+        $image->draw()->text($text, $font, new Point($textX, $textY));
+
+        $centerX = $textX + $inkX;
+        $centerY = $textY + $inkY;
         $outer = $diameter / 2;
         $inner = $outer - max(1.0, $fontSize * TagStyle::CIRCLE_STROKE_RATIO);
         $palette = $image->palette();
         $drawer = $image->draw();
         $colors = [];
 
-        $maxX = min($image->getSize()->getWidth(), $x + $diameter);
-        $maxY = min($image->getSize()->getHeight(), $y + $diameter);
+        // Der Ring kann gegenueber dem vorgesehenen Feld um Bruchteile eines Pixels
+        // verschoben sein, deshalb einen Pixel Rand mitnehmen.
+        $maxX = min($image->getSize()->getWidth(), $x + $diameter + 1);
+        $maxY = min($image->getSize()->getHeight(), $y + $diameter + 1);
 
-        for ($px = $x; $px < $maxX; ++$px) {
-            for ($py = $y; $py < $maxY; ++$py) {
+        for ($px = max(0, $x - 1); $px < $maxX; ++$px) {
+            for ($py = max(0, $y - 1); $py < $maxY; ++$py) {
                 $distance = hypot($px + 0.5 - $centerX, $py + 0.5 - $centerY);
                 $coverage = min(1.0, max(0.0, $outer - $distance + 0.5)) - min(1.0, max(0.0, $inner - $distance + 0.5));
                 $alpha = (int) round($coverage * self::OPAQUE);
@@ -448,6 +457,10 @@ final class TagRenderer
      * Mitte der tatsaechlich gezeichneten Glyphen, relativ zum Zeichenpunkt. Gemessen
      * auf einer kleinen transparenten Leinwand, damit es fuer GD und Imagick
      * gleichermassen stimmt.
+     *
+     * Die Kanten werden feiner als auf einen Pixel bestimmt: eine nur zu 30 Prozent
+     * gedeckte Randspalte zaehlt als 0,3 Pixel. Mit einer festen Schwelle schwankte
+     * die gemessene Mitte je nach Kantenglaettung um bis zu einen halben Pixel.
      *
      * @return array{float, float}
      */
@@ -468,29 +481,44 @@ final class TagRenderer
 
         $width = $canvas->getSize()->getWidth();
         $height = $canvas->getSize()->getHeight();
-        $minX = $width;
-        $minY = $height;
-        $maxX = -1;
-        $maxY = -1;
+
+        // Staerkste Deckung je Spalte und je Zeile (0 bis 1).
+        $columns = [];
+        $rows = [];
 
         for ($px = 0; $px < $width; ++$px) {
             for ($py = 0; $py < $height; ++$py) {
-                if ($canvas->getColorAt(new Point($px, $py))->getAlpha() < 50) {
+                $alpha = $canvas->getColorAt(new Point($px, $py))->getAlpha();
+
+                // Ganz schwache Reste der Kantenglaettung verschoeben die Kante nur.
+                if ($alpha < 5) {
                     continue;
                 }
 
-                $minX = min($minX, $px);
-                $maxX = max($maxX, $px);
-                $minY = min($minY, $py);
-                $maxY = max($maxY, $py);
+                $columns[$px] = max($columns[$px] ?? 0.0, $alpha / 100);
+                $rows[$py] = max($rows[$py] ?? 0.0, $alpha / 100);
             }
         }
 
-        if ($maxX < 0) {
+        if ([] === $columns) {
             return $fallback;
         }
 
-        return [($minX + $maxX + 1) / 2 - $offset, ($minY + $maxY + 1) / 2 - $offset];
+        return [$this->inkMiddle($columns) - $offset, $this->inkMiddle($rows) - $offset];
+    }
+
+    /**
+     * Mitte zwischen erster und letzter gedeckter Spalte (bzw. Zeile), die Randpixel
+     * anteilig nach ihrer Deckung.
+     *
+     * @param array<int, float> $coverage
+     */
+    private function inkMiddle(array $coverage): float
+    {
+        $first = min(array_keys($coverage));
+        $last = max(array_keys($coverage));
+
+        return ($first + 1 - $coverage[$first] + $last + $coverage[$last]) / 2;
     }
 
     /**

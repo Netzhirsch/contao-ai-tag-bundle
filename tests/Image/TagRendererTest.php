@@ -15,6 +15,7 @@ use Netzhirsch\ContaoAiTagBundle\Image\AiTagOptions;
 use Netzhirsch\ContaoAiTagBundle\Image\FontLocator;
 use Netzhirsch\ContaoAiTagBundle\Image\TagRenderer;
 use Netzhirsch\ContaoAiTagBundle\Image\TagStyle;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -308,6 +309,80 @@ class TagRendererTest extends TestCase
         $this->assertEqualsWithDelta($centerY, ($textMinY + $textMaxY) / 2, 1.5, '"AI" sitzt senkrecht nicht in der Mitte.');
     }
 
+    /**
+     * "AI" muss genauer als auf einen Pixel in der Kreismitte sitzen. In 1.4.0 lag es
+     * bis zu knapp einen Pixel daneben - bei 25 px Durchmesser sah ein Kunde das
+     * sofort. Ursache: der Text wurde auf ganze Pixel gerundet und seine Kanten nur
+     * pixelgenau gemessen. Mehrere Schriftgroessen, weil der Rundungsfehler je nach
+     * Groesse anders ausfaellt.
+     *
+     * Gemessen wird feiner als auf einen Pixel: die Ringmitte ueber die Aussenkanten des
+     * Rings in der Mittelzeile und der Mittelspalte (die Mitte einer Sehne ist die
+     * Kreismitte), die Textmitte aus den anteilig gedeckten Randspalten und -zeilen der
+     * Pixel innerhalb des Rings. Ab 26 px, weil darunter die Fuesse des "A" so dicht am
+     * Ring stehen, dass sich Text und Ring nicht sauber trennen lassen.
+     */
+    #[DataProvider('circleSizeProvider')]
+    public function testTheTextIsCentredInTheCircleToASubPixel(int $fontSize): void
+    {
+        $renderer = $this->renderer(new TagStyle(
+            style: TagStyle::STYLE_CIRCLE,
+            textColor: '#000000',
+            minFontSize: $fontSize,
+            maxFontSize: $fontSize,
+        ));
+
+        $this->assertTrue($this->renderInto($renderer, 800, 450));
+        $pixels = $this->coverage((string) $this->file);
+
+        [$minX, $minY, $maxX, $maxY] = $this->bounds($pixels);
+        $centerRow = intdiv($minY + $maxY, 2);
+        $centerColumn = intdiv($minX + $maxX, 2);
+
+        $alongRow = [];
+        $alongColumn = [];
+
+        foreach ($pixels as [$x, $y, $alpha]) {
+            if ($y === $centerRow) {
+                $alongRow[$x] = $alpha;
+            }
+
+            if ($x === $centerColumn) {
+                $alongColumn[$y] = $alpha;
+            }
+        }
+
+        $ringX = $this->coveredMiddle($alongRow);
+        $ringY = $this->coveredMiddle($alongColumn);
+        $left = min(array_keys($alongRow));
+        $right = max(array_keys($alongRow));
+        $outer = ($right + $alongRow[$right] - ($left + 1 - $alongRow[$left])) / 2;
+        $inner = $outer - max(1.0, $fontSize * TagStyle::CIRCLE_STROKE_RATIO);
+
+        $columns = [];
+        $rows = [];
+
+        foreach ($pixels as [$x, $y, $alpha]) {
+            if (hypot($x + 0.5 - $ringX, $y + 0.5 - $ringY) < $inner - 1.5) {
+                $columns[$x] = max($columns[$x] ?? 0.0, $alpha);
+                $rows[$y] = max($rows[$y] ?? 0.0, $alpha);
+            }
+        }
+
+        $this->assertEqualsWithDelta($ringX, $this->coveredMiddle($columns), 0.3, \sprintf('Bei %d px sitzt "AI" waagerecht neben der Mitte.', $fontSize));
+        $this->assertEqualsWithDelta($ringY, $this->coveredMiddle($rows), 0.3, \sprintf('Bei %d px sitzt "AI" senkrecht neben der Mitte.', $fontSize));
+    }
+
+    /**
+     * @return iterable<string, array{int}>
+     */
+    public static function circleSizeProvider(): iterable
+    {
+        foreach ([26, 31, 37, 40, 44, 48] as $size) {
+            yield $size.' px' => [$size];
+        }
+    }
+
     public function testFitForTheCircleIgnoresTheWording(): void
     {
         $renderer = $this->renderer($this->circleStyle());
@@ -341,7 +416,46 @@ class TagRendererTest extends TestCase
     }
 
     /**
-     * @param array<array{int, int}> $pixels
+     * Mitte zwischen erster und letzter gedeckter Spalte (bzw. Zeile), die Randpixel
+     * anteilig nach ihrer Deckung.
+     *
+     * @param array<int, float> $coverage
+     */
+    private function coveredMiddle(array $coverage): float
+    {
+        $this->assertNotEmpty($coverage);
+        $first = min(array_keys($coverage));
+        $last = max(array_keys($coverage));
+
+        return ($first + 1 - $coverage[$first] + $last + $coverage[$last]) / 2;
+    }
+
+    /**
+     * Alle nicht weissen Pixel mit ihrer Deckung (0 bis 1) - bei schwarzer Schrift
+     * auf weissem Grund ist das der Anteil Schwarz.
+     *
+     * @return list<array{int, int, float}>
+     */
+    private function coverage(string $file): array
+    {
+        $image = imagecreatefrompng($file);
+        $pixels = [];
+
+        for ($x = 0; $x < imagesx($image); ++$x) {
+            for ($y = 0; $y < imagesy($image); ++$y) {
+                $alpha = (255 - (imagecolorat($image, $x, $y) >> 16 & 0xFF)) / 255;
+
+                if ($alpha >= 0.05) {
+                    $pixels[] = [$x, $y, $alpha];
+                }
+            }
+        }
+
+        return $pixels;
+    }
+
+    /**
+     * @param array<array{0: int, 1: int}> $pixels
      *
      * @return array{int, int, int, int}
      */
