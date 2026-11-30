@@ -124,14 +124,13 @@ class ModuleAiTagLicense extends BackendModule
             return '';
         }
 
-        return $this->message(
-            $translator,
-            'notice.file_missing', [
-                '%count%' => (string) $marked,
-                '%server%' => '' !== BurnStatus::serverName() ? BurnStatus::serverName() : '-',
-                '%file%' => $store->filePath(),
-        ],
-        );
+        $parameters = [
+            '%count%' => (string) $marked,
+            '%server%' => '' !== BurnStatus::serverName() ? BurnStatus::serverName() : '-',
+            '%file%' => $store->filePath(),
+        ];
+
+        return $this->message($translator, 'notice.file_missing', $parameters);
     }
 
     /**
