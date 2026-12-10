@@ -255,7 +255,8 @@ final class TagRenderer
         $y = max(0, $y);
 
         if ($this->style->isCircle()) {
-            $this->drawCircle($image, $fontObject, $text, $textBox->getWidth(), $textBox->getHeight(), $x, $y, $boxWidth, $fontSize, $textHex);
+            $fillHex = $this->style->isFilledCircle() ? ($this->style->boxColor ?? $this->contrastTo($textHex)) : null;
+            $this->drawCircle($image, $fontObject, $text, $textBox->getWidth(), $textBox->getHeight(), $x, $y, $boxWidth, $fontSize, $textHex, $fillHex);
 
             return true;
         }
@@ -362,6 +363,27 @@ final class TagRenderer
         return $this->imagine->font($file, max(1, (int) round($pixels * 72 / 96)), $color);
     }
 
+    /**
+     * Schwarz zu heller, Weiss zu dunkler Schrift - fuer die Scheibe des Kreises,
+     * wenn box_color fehlt. Am Untergrund ausgerichtet wie beim Kasten waere hier
+     * falsch: mit fester Textfarbe ergaebe das auf hellem Bild weisse Schrift auf
+     * weisser Scheibe.
+     */
+    private function contrastTo(string $hex): string
+    {
+        $digits = ltrim($hex, '#');
+
+        // Die Konfiguration erlaubt auch die Kurzform #fff.
+        if (3 === \strlen($digits)) {
+            $digits = $digits[0].$digits[0].$digits[1].$digits[1].$digits[2].$digits[2];
+        }
+
+        $rgb = array_map(hexdec(...), str_split(str_pad($digits, 6, '0'), 2));
+        $luminance = 0.2126 * $rgb[0] + 0.7152 * $rgb[1] + 0.0722 * $rgb[2];
+
+        return $luminance >= 128 ? '#000000' : '#ffffff';
+    }
+
     private function label(string $text): string
     {
         return $this->style->uppercase ? mb_strtoupper($text) : $text;
@@ -416,13 +438,12 @@ final class TagRenderer
      * sonst blieb bis zu ein halber Pixel Rundungsfehler, zusammen mit der pixelgenauen
      * Messung knapp einer - bei 25 px Kreisdurchmesser sichtbar schief.
      */
-    private function drawCircle(ImagineImageInterface $image, AbstractFont $font, string $text, int $textWidth, int $textHeight, int $x, int $y, int $diameter, int $fontSize, string $colorHex): void
+    private function drawCircle(ImagineImageInterface $image, AbstractFont $font, string $text, int $textWidth, int $textHeight, int $x, int $y, int $diameter, int $fontSize, string $colorHex, string|null $fillHex = null): void
     {
         [$inkX, $inkY] = $this->inkCenter($font, $text, $textWidth, $textHeight, $fontSize);
 
         $textX = (int) round($x + $diameter / 2 - $inkX);
         $textY = (int) round($y + $diameter / 2 - $inkY);
-        $image->draw()->text($text, $font, new Point($textX, $textY));
 
         $centerX = $textX + $inkX;
         $centerY = $textY + $inkY;
@@ -430,15 +451,39 @@ final class TagRenderer
         $inner = $outer - max(1.0, $fontSize * TagStyle::CIRCLE_STROKE_RATIO);
         $palette = $image->palette();
         $drawer = $image->draw();
-        $colors = [];
 
         // Der Ring kann gegenueber dem vorgesehenen Feld um Bruchteile eines Pixels
         // verschoben sein, deshalb einen Pixel Rand mitnehmen.
+        $minX = max(0, $x - 1);
+        $minY = max(0, $y - 1);
         $maxX = min($image->getSize()->getWidth(), $x + $diameter + 1);
         $maxY = min($image->getSize()->getHeight(), $y + $diameter + 1);
 
-        for ($px = max(0, $x - 1); $px < $maxX; ++$px) {
-            for ($py = max(0, $y - 1); $py < $maxY; ++$py) {
+        // Die Scheibe zuerst, damit Schrift und Ring darueber liegen. Sie reicht bis an
+        // den Aussenrand des Rings und ist dort genauso kantengeglaettet.
+        if (null !== $fillHex) {
+            $fills = [];
+
+            for ($px = $minX; $px < $maxX; ++$px) {
+                for ($py = $minY; $py < $maxY; ++$py) {
+                    $coverage = min(1.0, max(0.0, $outer - hypot($px + 0.5 - $centerX, $py + 0.5 - $centerY) + 0.5));
+                    $alpha = (int) round($coverage * $this->style->boxOpacity);
+
+                    if ($alpha < 1) {
+                        continue;
+                    }
+
+                    $fills[$alpha] ??= $palette->color($fillHex, $alpha);
+                    $drawer->dot(new Point($px, $py), $fills[$alpha]);
+                }
+            }
+        }
+
+        $drawer->text($text, $font, new Point($textX, $textY));
+        $colors = [];
+
+        for ($px = $minX; $px < $maxX; ++$px) {
+            for ($py = $minY; $py < $maxY; ++$py) {
                 $distance = hypot($px + 0.5 - $centerX, $py + 0.5 - $centerY);
                 $coverage = min(1.0, max(0.0, $outer - $distance + 0.5)) - min(1.0, max(0.0, $inner - $distance + 0.5));
                 $alpha = (int) round($coverage * self::OPAQUE);

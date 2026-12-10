@@ -33,6 +33,29 @@ class TagStyleTest extends TestCase
     }
 
     /**
+     * circle_fill kam in 1.7.0 dazu. Ohne die Option muessen alle Fingerabdruecke
+     * bleiben, wie sie waren, sonst erzeugte das Update jedes gekennzeichnete Bild
+     * neu. Die Werte sind die von 1.6.0.
+     */
+    public function testWithoutCircleFillTheFingerprintsAreThoseOfBefore(): void
+    {
+        $this->assertSame('b0d29ec1', (new TagStyle())->fingerprint());
+        $this->assertSame('4f089056', (new TagStyle(style: TagStyle::STYLE_CIRCLE))->fingerprint());
+
+        // Ausserhalb des Kreises hat die Option keine Wirkung - also auch keinen neuen Cache.
+        $this->assertSame('b0d29ec1', (new TagStyle(circleFill: true))->fingerprint());
+        $this->assertFalse((new TagStyle(circleFill: true))->isFilledCircle());
+    }
+
+    public function testTheFilledCircleGetsItsOwnFingerprint(): void
+    {
+        $filled = new TagStyle(style: TagStyle::STYLE_CIRCLE, circleFill: true);
+
+        $this->assertTrue($filled->isFilledCircle());
+        $this->assertNotSame('4f089056', $filled->fingerprint());
+    }
+
+    /**
      * Der Standard: 2,2 % der Bildbreite. Bei 3 % belegte das Label mit dem
      * Standardwortlaut gut ein Fuenftel der Bildbreite und wirkte auf Teasern und
      * Artikelbildern zu gross; mit 2,2 % sind es etwa 15 %. Der Test haelt den Wert

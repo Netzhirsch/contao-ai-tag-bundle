@@ -59,7 +59,7 @@ class NetzhirschContaoAiTagBundle extends AbstractBundle
             ->end()
             // --- Gestaltung ---
             ->enumNode('style')
-            ->info('box = Text auf halbtransparenter Flaeche, outline = Text mit Kontur, plain = nur Text, circle = "AI" in einem duennen Kreis ohne Flaeche (in jeder Sprache, Rahmen in der Textfarbe; der volle Wortlaut bleibt im Alt-Text).')
+            ->info('box = Text auf halbtransparenter Flaeche, outline = Text mit Kontur, plain = nur Text, circle = "AI" in einem duennen Kreis, ohne Flaeche oder mit circle_fill gefuellt (in jeder Sprache, Rahmen in der Textfarbe; der volle Wortlaut bleibt im Alt-Text).')
             ->values(TagStyle::STYLES)
             ->defaultValue(TagStyle::STYLE_BOX)
             ->end()
@@ -105,6 +105,10 @@ class NetzhirschContaoAiTagBundle extends AbstractBundle
             ->end()
             ->booleanNode('uppercase')
             ->info('Kennzeichnung in Grossbuchstaben ausgeben.')
+            ->defaultFalse()
+            ->end()
+            ->booleanNode('circle_fill')
+            ->info('Nur bei style: circle - den Kreis mit box_color und box_opacity fuellen, etwa weisses "AI" auf schwarzer Scheibe. Ohne Angabe von box_color die Gegenfarbe zur Textfarbe.')
             ->defaultFalse()
             ->end()
             // --- Reichweite ---

@@ -44,6 +44,7 @@ services:
             $maxBoxHeight: '%netzhirsch_contao_ai_tag.max_box_height%'
             $minWidth: '%netzhirsch_contao_ai_tag.min_width%'
             $minHeight: '%netzhirsch_contao_ai_tag.min_height%'
+            $circleFill: '%netzhirsch_contao_ai_tag.circle_fill%'
 
     Netzhirsch\ContaoAiTagBundle\Image\TagRenderer:
         arguments:

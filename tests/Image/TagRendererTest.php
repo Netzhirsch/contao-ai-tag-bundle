@@ -383,6 +383,65 @@ class TagRendererTest extends TestCase
         }
     }
 
+    /**
+     * circle_fill: weisses "AI" auf schwarzer Scheibe, wie akquinet es freigegeben
+     * hat. Auf weissem Grund ist dann die ganze Scheibe dunkel, und in ihrer Mitte
+     * steht die helle Schrift darueber - nicht darunter.
+     */
+    public function testTheFilledCircleIsADiscWithTheTextOnTop(): void
+    {
+        $renderer = $this->renderer(new TagStyle(
+            style: TagStyle::STYLE_CIRCLE,
+            textColor: '#ffffff',
+            boxColor: '#000000',
+            boxOpacity: 100,
+            circleFill: true,
+        ));
+
+        $this->assertTrue($this->renderInto($renderer, 800, 450));
+        $pixels = $this->darkPixels((string) $this->file);
+        $this->assertNotEmpty($pixels, 'Es wurde keine Scheibe gezeichnet.');
+
+        [$minX, $minY, $maxX, $maxY] = $this->bounds($pixels);
+        $diameter = $maxX - $minX + 1;
+
+        $this->assertEqualsWithDelta($diameter, $maxY - $minY + 1, 1, 'Die Scheibe muss rund sein, nicht oval.');
+        $this->assertGreaterThan(0.6 * $diameter ** 2, \count($pixels), 'Zu wenige dunkle Pixel: der Kreis muss gefuellt sein.');
+
+        $image = imagecreatefrompng((string) $this->file);
+        $centerX = ($minX + $maxX) / 2;
+        $centerY = ($minY + $maxY) / 2;
+        $light = 0;
+
+        for ($x = $minX; $x <= $maxX; ++$x) {
+            for ($y = $minY; $y <= $maxY; ++$y) {
+                if (hypot($x - $centerX, $y - $centerY) < 0.3 * $diameter && (imagecolorat($image, $x, $y) >> 16 & 0xFF) >= 128) {
+                    ++$light;
+                }
+            }
+        }
+
+        $this->assertGreaterThan(0, $light, 'Die Schrift fehlt oder liegt unter der Scheibe.');
+    }
+
+    /**
+     * Ohne box_color bekommt die Scheibe die Gegenfarbe zur Schrift - nicht wie der
+     * Kasten die Gegenfarbe zum Untergrund. Sonst stuende weisse Schrift auf einer
+     * weissen Scheibe, sobald das Bild hell ist.
+     */
+    public function testTheDiscContrastsWithTheTextWithoutABoxColor(): void
+    {
+        $renderer = $this->renderer(new TagStyle(
+            style: TagStyle::STYLE_CIRCLE,
+            textColor: '#fff',
+            boxOpacity: 100,
+            circleFill: true,
+        ));
+
+        $this->assertTrue($this->renderInto($renderer, 800, 450));
+        $this->assertNotEmpty($this->darkPixels((string) $this->file), 'Auf weissem Grund muss die Scheibe zu weisser Schrift dunkel sein.');
+    }
+
     public function testFitForTheCircleIgnoresTheWording(): void
     {
         $renderer = $this->renderer($this->circleStyle());

@@ -21,8 +21,9 @@ final class TagStyle
     public const STYLE_PLAIN = 'plain';
 
     /**
-     * "AI" in einem duennen Kreis ohne Flaeche - unabhaengig von Sprache, Art und
-     * eigenem Wortlaut. Die ausfuehrliche Fassung steht weiterhin im Alt-Text.
+     * "AI" in einem duennen Kreis ohne Flaeche (mit circle_fill auf einer Scheibe) -
+     * unabhaengig von Sprache, Art und eigenem Wortlaut. Die ausfuehrliche Fassung
+     * steht weiterhin im Alt-Text.
      */
     public const STYLE_CIRCLE = 'circle';
 
@@ -33,6 +34,13 @@ final class TagStyle
      * Kennzeichnungen vorsieht - auch auf deutschsprachigen Seiten.
      */
     public const CIRCLE_LABEL = 'AI';
+
+    /**
+     * Kennung der gefuellten Scheibe im Fingerabdruck. Haengt nur bei style: circle
+     * mit circle_fill an, damit alle bisherigen Fingerabdruecke - und damit alle
+     * bereits erzeugten Bilder - unveraendert bleiben.
+     */
+    public const CIRCLE_FILL_MARK = '+fill';
 
     /**
      * Kreisdurchmesser relativ zur Textbreite und Strichstaerke relativ zur Schriftgroesse.
@@ -85,6 +93,7 @@ final class TagStyle
         public readonly float $maxBoxHeight = 0.3,
         public readonly int $minWidth = 0,
         public readonly int $minHeight = 0,
+        public readonly bool $circleFill = false,
     ) {
     }
 
@@ -102,6 +111,15 @@ final class TagStyle
         return self::STYLE_CIRCLE === $this->style;
     }
 
+    /**
+     * Kreis mit Flaeche: eine Scheibe in box_color mit box_opacity unter Schrift und
+     * Ring. Ausserhalb von style: circle wirkt circle_fill nicht.
+     */
+    public function isFilledCircle(): bool
+    {
+        return $this->circleFill && $this->isCircle();
+    }
+
     public function isTooSmall(int $width, int $height): bool
     {
         return $width < $this->minWidth || $height < $this->minHeight;
@@ -115,7 +133,7 @@ final class TagStyle
                     '|',
                     [
                         self::RENDER_REVISION,
-                        $this->isCircle() ? $this->style.'@'.self::CIRCLE_REVISION : $this->style,
+                        $this->isCircle() ? $this->style.'@'.self::CIRCLE_REVISION.($this->circleFill ? self::CIRCLE_FILL_MARK : '') : $this->style,
                         $this->textColor ?? 'auto',
                         $this->boxColor ?? 'auto',
                         $this->boxOpacity,

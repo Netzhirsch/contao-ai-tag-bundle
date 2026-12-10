@@ -95,7 +95,7 @@ Zeile *Schrift* in `netzhirsch:ai-tag:license`.
 
 | Schlüssel | Standard | Bedeutung |
 |---|---|---|
-| `style` | `box` | `box` = Text auf halbtransparenter Fläche, `outline` = Text mit Kontur, `plain` = nur Text, `circle` = „AI“ in einem dünnen Kreis ohne Fläche (siehe unten). |
+| `style` | `box` | `box` = Text auf halbtransparenter Fläche, `outline` = Text mit Kontur, `plain` = nur Text, `circle` = „AI“ in einem dünnen Kreis, ohne Fläche oder mit `circle_fill` gefüllt (siehe unten). |
 | `text_color` | `null` | Hex-Farbe des Textes. Ohne Angabe automatisch hell oder dunkel, je nach Untergrund. |
 | `box_color` | `null` | Hex-Farbe der Fläche bzw. der Kontur. Ohne Angabe die Gegenfarbe zum Text. |
 | `box_opacity` | `60` | Deckkraft der Fläche in Prozent. |
@@ -103,17 +103,32 @@ Zeile *Schrift* in `netzhirsch:ai-tag:license`.
 | `padding_ratio` | `0.45` | Innenabstand der Fläche, relativ zur Schriftgröße. |
 | `margin_ratio` | `0.5` | Abstand zum Bildrand, relativ zur Schriftgröße. |
 | `uppercase` | `false` | Kennzeichnung in Großbuchstaben. |
+| `circle_fill` | `false` | Nur bei `style: circle`: den Kreis mit `box_color` und `box_opacity` füllen (siehe unten). |
 
-**Kreis-Kennzeichnung (`style: circle`)**: Im Bild steht nur „AI“ in einem dünnen Kreis ohne
-Hintergrund, auch auf deutschsprachigen Seiten. „AI“ ist die Abkürzung, die die EU-Kommission
+**Kreis-Kennzeichnung (`style: circle`)**: Im Bild steht nur „AI“ in einem dünnen Kreis, ohne
+Hintergrund oder mit `circle_fill` auf einer Scheibe, auch auf deutschsprachigen Seiten. „AI“ ist die Abkürzung, die die EU-Kommission
 für Kennzeichnungen vorsieht. Kreis und Schrift haben dieselbe Farbe: `text_color` oder,
 ohne Angabe, automatisch hell oder dunkel je nach Untergrund. Die Größe richtet sich wie bei
 den anderen Stilen nach `relative_font_size`, `min_font_size` und `max_font_size`.
 
+Mit `circle_fill: true` liegt unter Schrift und Ring eine Scheibe in `box_color` mit der
+Deckkraft `box_opacity`. Ohne `box_color` bekommt sie die Gegenfarbe zur Schrift, also
+Schwarz zu heller und Weiß zu dunkler Schrift. Weißes „AI“ auf schwarzer Scheibe:
+
+```yaml
+# config/config.yaml
+netzhirsch_contao_ai_tag:
+    style: circle
+    circle_fill: true
+    text_color: '#ffffff'
+    box_color: '#000000'
+    box_opacity: 100
+```
+
 Was beim Kreis keine Rolle spielt:
 
-- `box_color`, `box_opacity`, `corner_radius`, `padding_ratio`, `uppercase` und
-  `short_text_fallback`
+- `box_color` und `box_opacity` ohne `circle_fill`
+- `corner_radius`, `padding_ratio`, `uppercase` und `short_text_fallback`
 - die Art (generiert oder bearbeitet) und ein eigener Wortlaut je Datei oder Startpunkt
 
 Der volle Wortlaut in der jeweiligen Sprache steht weiterhin im Alt-Text bzw. in der

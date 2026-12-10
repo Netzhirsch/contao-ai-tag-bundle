@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an diesem Bundle. Das Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Versionierung an
 [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.7.0] - 2026-12-10
+
+### Hinzugefügt
+
+- **Gefüllter Kreis: `circle_fill`.** Bei `style: circle` stand „AI“ bisher nur in einem
+  dünnen Ring ohne Fläche. Mit `circle_fill: true` liegt darunter eine Scheibe in
+  `box_color` mit `box_opacity`, etwa weißes „AI“ auf schwarzer Scheibe. Ohne `box_color`
+  bekommt die Scheibe die Gegenfarbe zur Schrift. Ohne die Option bleibt alles wie bisher,
+  auch die bereits erzeugten Bilder: ihr Cache-Schlüssel ändert sich nicht.
+
 ## [1.6.0] - 2026-11-30
 
 ### Hinzugefügt
